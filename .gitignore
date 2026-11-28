@@ -27,3 +27,5 @@ htmlcov/
 
 # IDE configuration
 .idea/
+
+.data/
