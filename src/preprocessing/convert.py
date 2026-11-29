@@ -10,7 +10,7 @@ columns = [
 ]
 
 df = pl.scan_csv(
-    "../../data/lastfm-1k.tsv",
+    "../../data/raw/lastfm-1k.tsv",
     separator="\t",
     has_header=False,
     new_columns=columns,
@@ -24,4 +24,4 @@ df = df.with_columns(
     )
 )
 
-df.sink_parquet("../../data/lastfm.parquet")
+df.sink_parquet("../../data/raw/lastfm.parquet")
