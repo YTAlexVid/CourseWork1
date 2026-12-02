@@ -13,4 +13,14 @@ dependencies = [
     "scikit-learn>=1.9.1",
     "torch>=2.15.0",
     "torchvision>=0.29.2",
+    "tqdm>=4.70.1",
 ]
+
+[tool.uv.sources]
+torch = { index = "pytorch-cu134" }
+torchvision = { index = "pytorch-cu134" }
+
+[[tool.uv.index]]
+name = "pytorch-cu134"
+url = "https://download.pytorch.org/whl/cu134"
+explicit = true

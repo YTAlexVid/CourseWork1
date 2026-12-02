@@ -1,5 +1,3 @@
-from idlelib import query
-
 import torch
 import torch.nn as nn
 
@@ -47,7 +45,7 @@ class SASRecBlock(nn.Module):
         x = x + self.dropout(self.ffn(self.ffn_norm(x)))
 
         x = x.masked_fill(
-            padding_mask.unsqeeze(-1), 0.0
+            padding_mask.unsqueeze(-1), 0.0
         )
 
         return x
@@ -130,7 +128,7 @@ class SASRec(nn.Module):
         causal_mask = self.causal_mask[:length, :length]
 
         x = x.masked_fill(
-            padding_mask.unsqeeze(-1), 0.0
+            padding_mask.unsqueeze(-1), 0.0
         )
 
         for block in self.blocks:
@@ -139,7 +137,7 @@ class SASRec(nn.Module):
         x = self.final_norm(x)
 
         x = x.masked_fill(
-            padding_mask.unsqeeze(-1), 0.0
+            padding_mask.unsqueeze(-1), 0.0
         )
 
         return x
