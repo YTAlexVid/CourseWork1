@@ -145,7 +145,13 @@ class SASRec(nn.Module):
     def score_items(self, hidden_states, item_ids):
         embeddings = self.item_embedding(item_ids)
 
-        return (hidden_states * embeddings).sum(dim=-1)
+        if item_ids.ndim == 1:
+            return (hidden_states * embeddings).sum(dim=-1)
+
+        return torch.bmm(
+            embeddings,
+            hidden_states.unsqueeze(-1),
+        ).squeeze(-1)
 
     def score_all(self, hidden_states):
         scores = hidden_states @ self.item_embedding.weight.T

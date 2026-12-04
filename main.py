@@ -48,16 +48,20 @@ if __name__ == '__main__':
         train_dataset,
         batch_size=128,
         shuffle=True,
-        num_workers=0,
-        pin_memory=device.type == 'cuda'
+        num_workers=4,
+        pin_memory=True,
+        persistent_workers=True,
+        prefetch_factor=2,
     )
 
     val_loader = DataLoader(
         val_dataset,
         batch_size=128,
         shuffle=False,
-        num_workers=0,
-        pin_memory=device.type == 'cuda'
+        num_workers=4,
+        pin_memory=True,
+        persistent_workers=True,
+        prefetch_factor=2,
     )
 
     model = SASRec(
@@ -67,6 +71,11 @@ if __name__ == '__main__':
         num_heads=1,
         num_blocks=2,
         dropout=0.2
+    )
+
+    model = torch.compile(
+        model,
+        mode="reduce-overhead",
     )
 
     history = train(

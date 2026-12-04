@@ -16,20 +16,17 @@ def main():
         pl.when(pl.col(c).str.strip_chars() == '').then(None)
         .otherwise(pl.col(c).str.strip_chars()).alias(c) for c in strings
     ]).drop_nulls(subset=['user_id', 'timestamp']).unique()
-    # Split before learning ID correspondences or filtering the catalog.
     dates = df['timestamp']
     t1, t2 = dates.quantile(.8, interpolation='nearest'), dates.quantile(.9, interpolation='nearest')
     if t1 >= t2:
         raise ValueError('Temporal boundaries coincide')
     train = df.filter(pl.col('timestamp') < t1)
-    # Restore missing track IDs only from unambiguous training matches.
     keys = ['artist_name', 'track_name']
     lookup = (train.drop_nulls(subset=keys + ['track_id']).group_by(keys)
               .agg(pl.col('track_id').n_unique().alias('n'), pl.col('track_id').first().alias('matched'))
               .filter(pl.col('n') == 1).drop('n'))
     df = df.join(lookup, on=keys, how='left').with_columns(
         pl.coalesce('track_id', 'matched').alias('track_id')).drop('matched')
-    # Prefix namespaces; length prefix avoids ambiguity in fallback keys.
     df = df.with_columns(pl.when(pl.col('track_id').is_not_null())
         .then(pl.concat_str([pl.lit('mb:'), pl.col('track_id')]))
         .otherwise(pl.concat_str([pl.lit('name:'), pl.col('artist_name').str.len_bytes().cast(pl.String),
@@ -49,7 +46,6 @@ def main():
         raise ValueError('Empty training catalog; lower thresholds')
     users.write_parquet(OUT / 'users.parquet')
     tracks.write_parquet(OUT / 'tracks.parquet')
-    # 0 = padding; 1 = unknown. Keep unknown events to preserve chronology.
     encoded = (df.join(users, on='user_id', how='inner')
         .join(tracks.select('track_key', 'track_index'), on='track_key', how='left')
         .select(pl.col('user_index').cast(pl.Int32).alias('user_id'),

@@ -10,30 +10,64 @@ from tqdm.auto import tqdm
 from metrics import hit_rate_at_k, ndcg_at_k
 from sampler import sample_negatives
 
-def train_epoch(model, loader, optimizer, device):
+def train_epoch(
+    model,
+    loader,
+    optimizer,
+    device,
+    use_amp=True,
+    n_negatives=1,
+):
     model.train()
+
+    amp_enabled = (
+        use_amp
+        and device.type == "cuda"
+        and torch.cuda.is_bf16_supported()
+    )
 
     total_loss = torch.zeros((), device=device)
     num_predictions = 0
 
-    for batch in tqdm(loader, desc='Training', leave=False):
-        sequence = batch['sequence'].to(device, non_blocking=True)
-        targets = batch['targets'].to(device, non_blocking=True)
-        attention_mask = batch['attention_mask'].to(device, non_blocking=True)
-        loss_mask = batch['loss_mask'].to(device, non_blocking=True)
+    for batch in tqdm(
+        loader,
+        desc="Training",
+        leave=False,
+    ):
+        sequence = batch["sequence"].to(
+            device, non_blocking=True
+        )
+        targets = batch["targets"].to(
+            device, non_blocking=True
+        )
+        attention_mask = batch["attention_mask"].to(
+            device, non_blocking=True
+        )
+        loss_mask = batch["loss_mask"].to(
+            device, non_blocking=True
+        )
 
         optimizer.zero_grad(set_to_none=True)
 
-        with torch.autocast(device_type=device.type, dtype=torch.bfloat16):
-            hidden_states = model(sequence, attention_mask)
+        with torch.autocast(
+            device_type=device.type,
+            dtype=torch.bfloat16,
+            enabled=amp_enabled,
+        ):
+            hidden_states = model(
+                sequence, attention_mask
+            )
+
             hidden = hidden_states[loss_mask]
             positive_ids = targets[loss_mask]
+
             if positive_ids.numel() == 0:
                 continue
 
             negative_ids = sample_negatives(
                 positive_ids,
-                model.num_items
+                model.num_items,
+                n_negatives=n_negatives,
             )
 
             pos_logits = model.score_items(
@@ -44,21 +78,25 @@ def train_epoch(model, loader, optimizer, device):
                 hidden, negative_ids
             )
 
-            loss = (
-                F.softplus(-pos_logits.float()) +
-                F.softplus(neg_logits.float())
+            pos_loss = F.softplus(
+                -pos_logits.float()
             ).mean()
+
+            neg_loss = F.softplus(
+                neg_logits.float()
+            ).mean()
+
+            loss = pos_loss + neg_loss
 
         loss.backward()
         optimizer.step()
 
         n = positive_ids.numel()
-
         total_loss += loss.detach() * n
         num_predictions += n
 
     if num_predictions == 0:
-        raise ValueError('No valid training predictions')
+        raise ValueError("No training predictions")
 
     return total_loss.item() / num_predictions
 
@@ -128,7 +166,8 @@ def train(
         optimizer = torch.optim.AdamW(
             model.parameters(),
             lr=0.001,
-            weight_decay=0.01
+            weight_decay=0.01,
+            fused=True
         )
 
         checkpoint_path = Path(checkpoint_path)
